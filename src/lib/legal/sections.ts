@@ -33,7 +33,6 @@ export interface LegalSectionData {
 
 // Official source URLs
 const INDIA_CODE_IPC = 'https://www.indiacode.nic.in/handle/123456789/2263'
-const INDIA_CODE_BNS = 'https://www.indiacode.nic.in/handle/123456789/2263?samhandle/123456789/2263'
 const GAZETTE_BNS = 'https://egazette.gov.in/(S(yqjoxc55w0a44p52s0dn1c45))/WriteReadData/2023/248334.pdf'
 const GAZETTE_BNSS = 'https://egazette.gov.in/(S(yqjoxc55w0a44p52s0dn1c45))/WriteReadData/2023/248335.pdf'
 
