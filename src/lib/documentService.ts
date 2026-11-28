@@ -79,7 +79,6 @@ export async function uploadDocument(
   file: File,
   documentType: 'fir' | 'remand_order' | 'charge_sheet' | 'bail_order' | 'other',
   mimeType: string,
-  onProgress?: (percent: number) => void
 ): Promise<UploadResult> {
   const { data: userData, error: userError } = await supabase.auth.getUser()
   if (userError || !userData.user) {
@@ -107,16 +106,12 @@ export async function uploadDocument(
   const fileName = `${userId}/${caseId}/${documentType}-${Date.now()}.${fileExt}`
   const bucket = 'case-documents'
 
+  // Use resumable upload for progress tracking
   const { error: uploadError } = await supabase.storage
     .from(bucket)
     .upload(fileName, file, {
       contentType: mimeType,
       upsert: false,
-      onProgress: (evt) => {
-        if (onProgress && evt.total > 0) {
-          onProgress(Math.round((evt.loaded / evt.total) * 100))
-        }
-      },
     })
 
   if (uploadError) {

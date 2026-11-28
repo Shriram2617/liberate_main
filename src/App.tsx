@@ -46,8 +46,6 @@ function App() {
     setCurrentView(portal);
   };
 
-  const handleLogin = () => {
-  }
   const handleLoginSuccess = (lawyerData: any) => {
     setLoggedInUser(lawyerData);
     setCurrentView('lawyer-dashboard');
@@ -80,7 +78,6 @@ function App() {
       <PrisonerPortal 
         onBack={handleBack}
         language={language}
-        translations={translations}
       />
     );
   }

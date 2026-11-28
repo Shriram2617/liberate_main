@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react'
 import {
-  Upload, FileText, ArrowLeft, AlertCircle, CheckCircle, X,
+  Upload, FileText, ArrowLeft, AlertCircle, X,
   Loader2, Eye, EyeOff, LogOut, Lock,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -228,8 +228,8 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
         file,
         'fir',
         validation.mimeType,
-        (percent) => setProcessingProgress(percent)
       )
+      setProcessingProgress(50) // upload done, OCR starting
 
       // Get signed URL for viewing
       const docUrl = await getDocumentUrl(uploadResult.filePath)
