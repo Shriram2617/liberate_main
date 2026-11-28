@@ -192,6 +192,8 @@ const CaseReviewScreen: React.FC<Omit<CaseReviewScreenProps, 'language'>> = ({
       }
     }
   }
+
+  const renderField = (
     groupKey: string,
     fieldKey: string,
     label: string,

@@ -6,20 +6,22 @@ import {
 import { useAuth } from '../context/AuthContext'
 import AuthScreen from './AuthScreen'
 import CaseReviewScreen from './CaseReviewScreen'
+import SectionMappingScreen from './SectionMappingScreen'
 import {
   validateFile, uploadDocument, updateOcrResult, markOcrProcessing, getDocumentUrl,
 } from '../lib/documentService'
 import { processPdf } from '../lib/pdfService'
 import { runOcr, getOcrLanguages, classifyConfidence } from '../lib/ocrService'
 import { extractCaseData, saveExtraction, confirmExtraction } from '../lib/extractionService'
-import type { CaseExtraction } from '../types/case'
+import { saveSectionMappings } from '../lib/legal/sectionMappingService'
+import type { CaseExtraction, SectionMapping } from '../types/case'
 
 interface PrisonerPortalProps {
   language: string
   onBack: () => void
 }
 
-type Step = 'upload' | 'processing' | 'ocr-result' | 'review'
+type Step = 'upload' | 'processing' | 'ocr-result' | 'review' | 'section-mapping'
 
 interface UploadedDoc {
   documentId: string
@@ -156,6 +158,7 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
   const [showOcrText, setShowOcrText] = useState(true)
   const [caseExtraction, setCaseExtraction] = useState<CaseExtraction | null>(null)
   const [extractionId, setExtractionId] = useState<string | null>(null)
+  const [sectionMappings, setSectionMappings] = useState<SectionMapping[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const t = translations[language as keyof typeof translations] || translations.en
@@ -218,6 +221,7 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
     setShowOriginal(false)
     setCaseExtraction(null)
     setExtractionId(null)
+    setSectionMappings([])
   }
 
   const processDocument = async () => {
@@ -615,6 +619,8 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
         throw new Error('Missing extraction or case data. Please go back and reprocess the document.')
       }
       await confirmExtraction(extractionId, confirmed, uploadedDoc.caseId)
+      setCaseExtraction(confirmed)
+      setStep('section-mapping')
     }
 
     return (
@@ -623,7 +629,36 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
         ocrText={ocrOutput.text}
         onConfirm={handleConfirm}
         onBack={() => setStep('ocr-result')}
-        language={language}
+      />
+    )
+  }
+
+  // ---- Section Mapping Step ----
+  const renderSectionMappingStep = () => {
+    if (!caseExtraction || !ocrOutput || !uploadedDoc) {
+      return (
+        <div className="bg-white rounded-xl shadow-lg p-8 text-center">
+          <AlertCircle className="w-12 h-12 text-red-600 mx-auto mb-4" />
+          <p className="text-gray-700">No extraction data available. Please go back and process a document first.</p>
+          <button onClick={() => setStep('review')} className="mt-4 text-red-600 font-medium">Back to Review</button>
+        </div>
+      )
+    }
+
+    const handleProceed = async (mappings: SectionMapping[], _framework: string) => {
+      if (!uploadedDoc) return
+      await saveSectionMappings(uploadedDoc.caseId, mappings)
+      setSectionMappings(mappings)
+      // Phase 5 will wire the rules engine here. For now, we stop at section mapping.
+    }
+
+    return (
+      <SectionMappingScreen
+        extraction={caseExtraction}
+        ocrText={ocrOutput.text}
+        caseId={uploadedDoc.caseId}
+        onProceed={handleProceed}
+        onBack={() => setStep('review')}
       />
     )
   }
@@ -681,6 +716,7 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
         {step === 'processing' && renderProcessingStep()}
         {step === 'ocr-result' && renderOcrResultStep()}
         {step === 'review' && renderReviewStep()}
+        {step === 'section-mapping' && renderSectionMappingStep()}
       </div>
     </div>
   )
