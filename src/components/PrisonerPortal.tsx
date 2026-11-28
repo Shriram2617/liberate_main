@@ -1,22 +1,25 @@
 import React, { useState, useRef } from 'react'
 import {
   Upload, FileText, ArrowLeft, AlertCircle, X,
-  Loader2, Eye, EyeOff, LogOut, Lock,
+  Loader2, Eye, EyeOff, LogOut, Lock, ArrowRight,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import AuthScreen from './AuthScreen'
+import CaseReviewScreen from './CaseReviewScreen'
 import {
   validateFile, uploadDocument, updateOcrResult, markOcrProcessing, getDocumentUrl,
 } from '../lib/documentService'
 import { processPdf } from '../lib/pdfService'
 import { runOcr, getOcrLanguages, classifyConfidence } from '../lib/ocrService'
+import { extractCaseData, saveExtraction, confirmExtraction } from '../lib/extractionService'
+import type { CaseExtraction } from '../types/case'
 
 interface PrisonerPortalProps {
   language: string
   onBack: () => void
 }
 
-type Step = 'upload' | 'processing' | 'ocr-result'
+type Step = 'upload' | 'processing' | 'ocr-result' | 'review'
 
 interface UploadedDoc {
   documentId: string
@@ -68,6 +71,8 @@ const translations = {
     aiDisclaimer: 'The system extracts text from your document using OCR. This text will be reviewed and corrected before any legal analysis. OCR results may contain errors.',
     securityNote: 'Your document is stored privately. Only you can access it.',
     retry: 'Try Again',
+    proceedToReview: 'Review Extracted Information',
+    reviewDesc: 'Review and correct the extracted case details before proceeding to legal analysis.',
   },
   hi: {
     title: 'कैदी पोर्टल',
@@ -99,6 +104,8 @@ const translations = {
     aiDisclaimer: 'सिस्टम OCR का उपयोग करके आपके दस्तावेज से टेक्स्ट निकालता है। किसी भी कानूनी विश्लेषण से पहले इस टेक्स्ट की समीक्षा और सुधार किया जाएगा। OCR परिणामों में त्रुटियां हो सकती हैं।',
     securityNote: 'आपका दस्तावेज निजी तौर पर संग्रहीत है। केवल आप इसे एक्सेस कर सकते हैं।',
     retry: 'फिर कोशिश करें',
+    proceedToReview: 'निकाले गए विवरण की समीक्षा करें',
+    reviewDesc: 'कानूनी विश्लेषण से पहले निकाले गए केस विवरण की समीक्षा और सुधार करें।',
   },
   ta: {
     title: 'கைதி போர்ட்டல்',
@@ -130,6 +137,8 @@ const translations = {
     aiDisclaimer: 'இந்த அமைப்பு OCR மூலம் உங்கள் ஆவணத்திலிருந்து உரையை பிரித்தெடுக்கிறது. எந்த சட்ட பகுப்பாய்வுக்கும் முன் இந்த உரை மதிப்பாய்வு செய்யப்பட்டு திருத்தப்படும். OCR முடிவுகளில் பிழைகள் இருக்கலாம்.',
     securityNote: 'உங்கள் ஆவணம் தனிப்பட்ட முறையில் சேமிக்கப்படுகிறது. நீங்கள் மட்டுமே அணுக முடியும்.',
     retry: 'மீண்டும் முயற்சிக்கவும்',
+    proceedToReview: 'பிரித்தெடுக்கப்பட்ட விவரங்களை மதிப்பாய்வு செய்யவும்',
+    reviewDesc: 'சட்ட பகுப்பாய்வுக்கு முன் பிரித்தெடுக்கப்பட்ட வழக்கு விவரங்களை மதிப்பாய்விட்டு திருத்தவும்.',
   },
 }
 
@@ -145,6 +154,8 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
   const [ocrOutput, setOcrOutput] = useState<OcrOutput | null>(null)
   const [showOriginal, setShowOriginal] = useState(false)
   const [showOcrText, setShowOcrText] = useState(true)
+  const [caseExtraction, setCaseExtraction] = useState<CaseExtraction | null>(null)
+  const [extractionId, setExtractionId] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const t = translations[language as keyof typeof translations] || translations.en
@@ -205,6 +216,8 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
     setProcessingProgress(0)
     setProcessingStatus('')
     setShowOriginal(false)
+    setCaseExtraction(null)
+    setExtractionId(null)
   }
 
   const processDocument = async () => {
@@ -303,6 +316,21 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
         lowQualityPages,
         isScannedPdf,
       })
+
+      // 5. Run case extraction on the OCR text
+      const extracted = extractCaseData(ocrText)
+      setCaseExtraction(extracted)
+
+      // 6. Save extraction to database
+      if (uploadResult.documentId && uploadResult.caseId) {
+        try {
+          const extId = await saveExtraction(uploadResult.caseId, uploadResult.documentId, extracted)
+          setExtractionId(extId)
+        } catch (extErr) {
+          // Extraction save failed but OCR succeeded — user can still review
+          console.error('Extraction save failed:', extErr)
+        }
+      }
 
       setStep('ocr-result')
     } catch (err) {
@@ -548,8 +576,57 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
         <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
         <p className="text-sm text-yellow-800">{t.aiDisclaimer}</p>
       </div>
+
+      {/* Proceed to Review */}
+      {ocrOutput && ocrOutput.text.trim().length > 0 && caseExtraction && (
+        <div className="bg-white rounded-xl shadow-lg p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">{t.proceedToReview}</h3>
+              <p className="text-sm text-gray-600 mt-1">{t.reviewDesc}</p>
+            </div>
+            <button
+              onClick={() => setStep('review')}
+              className="bg-red-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-red-700 transition-colors flex items-center space-x-2"
+            >
+              <span>{t.proceedToReview}</span>
+              <ArrowRight className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
+
+  // ---- Review Step ----
+  const renderReviewStep = () => {
+    if (!caseExtraction || !ocrOutput) {
+      return (
+        <div className="bg-white rounded-xl shadow-lg p-8 text-center">
+          <AlertCircle className="w-12 h-12 text-red-600 mx-auto mb-4" />
+          <p className="text-gray-700">No extraction data available. Please go back and process a document first.</p>
+          <button onClick={() => setStep('ocr-result')} className="mt-4 text-red-600 font-medium">Back to OCR</button>
+        </div>
+      )
+    }
+
+    const handleConfirm = async (confirmed: CaseExtraction) => {
+      if (!extractionId || !uploadedDoc) {
+        throw new Error('Missing extraction or case data. Please go back and reprocess the document.')
+      }
+      await confirmExtraction(extractionId, confirmed, uploadedDoc.caseId)
+    }
+
+    return (
+      <CaseReviewScreen
+        extraction={caseExtraction}
+        ocrText={ocrOutput.text}
+        onConfirm={handleConfirm}
+        onBack={() => setStep('ocr-result')}
+        language={language}
+      />
+    )
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -603,6 +680,7 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
         {step === 'upload' && renderUploadStep()}
         {step === 'processing' && renderProcessingStep()}
         {step === 'ocr-result' && renderOcrResultStep()}
+        {step === 'review' && renderReviewStep()}
       </div>
     </div>
   )
