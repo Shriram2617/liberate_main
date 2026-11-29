@@ -6,10 +6,27 @@
 
 import { describe, it, expect } from 'vitest'
 import { mapSections, parseSectionString } from './sectionMappingService'
-import { emptyExtraction, foundField } from '../../types/case'
-import type { CaseExtraction } from '../../types/case'
+import { emptyExtraction } from '../../types/case'
+import type { CaseExtraction, ExtractedField } from '../../types/case'
 
 // ---- Helpers ----
+
+function foundField<T>(
+  value: T,
+  sourcePassage: string,
+  confidence: 'high' | 'medium' | 'low' = 'high',
+): ExtractedField<T> {
+  return {
+    value,
+    status: 'found',
+    confidence,
+    source_passage: sourcePassage,
+    source_page: null,
+    supplied_by: 'extraction',
+    extracted_value: value,
+    corrected_value: null,
+  }
+}
 
 function makeExtraction(
   sections: string[],

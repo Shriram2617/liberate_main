@@ -127,7 +127,6 @@ export function mapSections(
   const framework = determineFramework(incidentDate || '')
 
   const frameworkNotes: string[] = []
-  const mappings: SectionMapping[]
   const unmappedSections: string[] = []
 
   // Detect special acts from OCR text or extracted acts
@@ -171,7 +170,7 @@ export function mapSections(
   }
 
   const seen = new Set<string>()
-  mappings = [] as SectionMapping[]
+  const mappings: SectionMapping[] = []
 
   for (const rawSection of rawSections) {
     const parsed = parseSectionString(rawSection)

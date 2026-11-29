@@ -7,6 +7,8 @@ import { useAuth } from '../context/AuthContext'
 import AuthScreen from './AuthScreen'
 import CaseReviewScreen from './CaseReviewScreen'
 import SectionMappingScreen from './SectionMappingScreen'
+import AssessmentScreen from './AssessmentScreen'
+import ReportScreen from './ReportScreen'
 import {
   validateFile, uploadDocument, updateOcrResult, markOcrProcessing, getDocumentUrl,
 } from '../lib/documentService'
@@ -14,14 +16,15 @@ import { processPdf } from '../lib/pdfService'
 import { runOcr, getOcrLanguages, classifyConfidence } from '../lib/ocrService'
 import { extractCaseData, saveExtraction, confirmExtraction } from '../lib/extractionService'
 import { saveSectionMappings } from '../lib/legal/sectionMappingService'
-import type { CaseExtraction, SectionMapping } from '../types/case'
+import { saveAssessments, type AssessmentSummary } from '../lib/assessmentService'
+import type { CaseExtraction, SectionMapping, AssessmentResult } from '../types/case'
 
 interface PrisonerPortalProps {
   language: string
   onBack: () => void
 }
 
-type Step = 'upload' | 'processing' | 'ocr-result' | 'review' | 'section-mapping'
+type Step = 'upload' | 'processing' | 'ocr-result' | 'review' | 'section-mapping' | 'assessment' | 'report'
 
 interface UploadedDoc {
   documentId: string
@@ -159,6 +162,10 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
   const [caseExtraction, setCaseExtraction] = useState<CaseExtraction | null>(null)
   const [extractionId, setExtractionId] = useState<string | null>(null)
   const [sectionMappings, setSectionMappings] = useState<SectionMapping[]>([])
+  const [assessmentResults, setAssessmentResults] = useState<AssessmentResult[]>([])
+  const [assessmentSummary, setAssessmentSummary] = useState<AssessmentSummary | null>(null)
+  const [sectionFramework, setSectionFramework] = useState<string>('')
+  const [sectionFrameworkNotes, setSectionFrameworkNotes] = useState<string[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const t = translations[language as keyof typeof translations] || translations.en
@@ -222,6 +229,10 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
     setCaseExtraction(null)
     setExtractionId(null)
     setSectionMappings([])
+    setAssessmentResults([])
+    setAssessmentSummary(null)
+    setSectionFramework('')
+    setSectionFrameworkNotes([])
   }
 
   const processDocument = async () => {
@@ -645,11 +656,12 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
       )
     }
 
-    const handleProceed = async (mappings: SectionMapping[], _framework: string) => {
+    const handleProceed = async (mappings: SectionMapping[], framework: string) => {
       if (!uploadedDoc) return
       await saveSectionMappings(uploadedDoc.caseId, mappings)
       setSectionMappings(mappings)
-      // Phase 5 will wire the rules engine here. For now, we stop at section mapping.
+      setSectionFramework(framework)
+      setStep('assessment')
     }
 
     return (
@@ -659,6 +671,37 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
         caseId={uploadedDoc.caseId}
         onProceed={handleProceed}
         onBack={() => setStep('review')}
+      />
+    )
+  }
+
+  // ---- Assessment Step ----
+  const renderAssessmentStep = () => {
+    if (!caseExtraction || !uploadedDoc || sectionMappings.length === 0) {
+      return (
+        <div className="bg-white rounded-xl shadow-lg p-8 text-center">
+          <AlertCircle className="w-12 h-12 text-red-600 mx-auto mb-4" />
+          <p className="text-gray-700">No section mapping data available. Please go back and complete section mapping first.</p>
+          <button onClick={() => setStep('section-mapping')} className="mt-4 text-red-600 font-medium">Back to Section Mapping</button>
+        </div>
+      )
+    }
+
+    const handleProceed = async (results: AssessmentResult[], summary: AssessmentSummary) => {
+      if (!uploadedDoc) return
+      await saveAssessments(uploadedDoc.caseId, results, summary.inputs)
+      setAssessmentResults(results)
+      setAssessmentSummary(summary)
+      setStep('report')
+    }
+
+    return (
+      <AssessmentScreen
+        extraction={caseExtraction}
+        mappings={sectionMappings}
+        caseId={uploadedDoc.caseId}
+        onProceed={handleProceed}
+        onBack={() => setStep('section-mapping')}
       />
     )
   }
@@ -717,6 +760,8 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
         {step === 'ocr-result' && renderOcrResultStep()}
         {step === 'review' && renderReviewStep()}
         {step === 'section-mapping' && renderSectionMappingStep()}
+        {step === 'assessment' && renderAssessmentStep()}
+        {step === 'report' && renderReportStep()}
       </div>
     </div>
   )
