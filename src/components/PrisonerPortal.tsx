@@ -706,6 +706,32 @@ const PrisonerPortal: React.FC<PrisonerPortalProps> = ({ language, onBack }) => 
     )
   }
 
+  const renderReportStep = () => {
+    if (!caseExtraction || !uploadedDoc) {
+      return (
+        <div className="bg-white rounded-xl shadow-lg p-8 text-center">
+          <AlertCircle className="w-12 h-12 text-red-600 mx-auto mb-4" />
+          <p className="text-gray-700">No case data available. Please complete the previous steps first.</p>
+          <button onClick={reset} className="mt-4 text-red-600 font-medium">Start Over</button>
+        </div>
+      )
+    }
+
+    return (
+      <ReportScreen
+        extraction={caseExtraction}
+        mappings={sectionMappings}
+        assessments={assessmentResults}
+        framework={sectionFramework}
+        frameworkNotes={sectionFrameworkNotes}
+        summary={assessmentSummary}
+        caseId={uploadedDoc.caseId}
+        onBack={() => setStep('assessment')}
+        onRestart={reset}
+      />
+    )
+  }
+
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-5xl mx-auto px-4">

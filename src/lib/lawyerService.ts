@@ -52,13 +52,13 @@ export async function registerLawyer(
   contact: string,
 ): Promise<LawyerProfile> {
   const { supabase } = await import('./supabaseClient')
-  const { data: user } = await supabase.auth.getUser()
-  if (!user.data.user) throw new Error('Must be signed in to register as a lawyer')
+  const { data: authData } = await supabase.auth.getUser()
+  if (!authData.user) throw new Error('Must be signed in to register as a lawyer')
 
   const { data, error } = await supabase
     .from('lawyers')
     .insert({
-      user_id: user.data.user.id,
+      user_id: authData.user.id,
       name,
       bar_enrolment_number: barEnrolmentNumber,
       bar_council: barCouncil,
@@ -79,13 +79,13 @@ export async function registerLawyer(
 
 export async function getLawyerProfile(): Promise<LawyerProfile | null> {
   const { supabase } = await import('./supabaseClient')
-  const { data: user } = await supabase.auth.getUser()
-  if (!user.data.user) return null
+  const { data: authData } = await supabase.auth.getUser()
+  if (!authData.user) return null
 
   const { data, error } = await supabase
     .from('lawyers')
     .select('*')
-    .eq('user_id', user.data.user.id)
+    .eq('user_id', authData.user.id)
     .maybeSingle()
 
   if (error || !data) return null

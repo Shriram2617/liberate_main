@@ -1,12 +1,13 @@
 import React, { useState } from 'react'
 import {
   FileText, AlertCircle, ArrowLeft, CheckCircle, Info,
-  Scale, ListChecks, ExternalLink, BookOpen, Clock,
-  Gavel, Shield, Download,
+  Scale, ListChecks, ExternalLink, BookOpen,
+  Gavel, Shield, Download, HeartHandshake, Loader2, X,
 } from 'lucide-react'
 import type { CaseExtraction, SectionMapping, AssessmentResult } from '../types/case'
 import { buildReport, type CaseReport } from '../lib/reportService'
 import type { AssessmentSummary } from '../lib/assessmentService'
+import { createLegalAidRequest } from '../lib/lawyerService'
 
 interface ReportScreenProps {
   extraction: CaseExtraction
@@ -15,15 +16,9 @@ interface ReportScreenProps {
   framework: string
   frameworkNotes: string[]
   summary: AssessmentSummary | null
+  caseId: string
   onBack: () => void
   onRestart: () => void
-}
-
-const statusColors: Record<string, string> = {
-  found: 'text-green-700',
-  not_mentioned: 'text-gray-500',
-  needs_verification: 'text-yellow-700',
-  manual_entry: 'text-blue-700',
 }
 
 const bailableColors: Record<string, string> = {
@@ -45,12 +40,18 @@ const ReportScreen: React.FC<ReportScreenProps> = ({
   assessments,
   framework,
   frameworkNotes,
+  caseId,
   onBack,
   onRestart,
 }) => {
   const [report] = useState<CaseReport>(() =>
     buildReport(extraction, mappings, assessments, framework, frameworkNotes)
   )
+
+  const [showLegalAidModal, setShowLegalAidModal] = useState(false)
+  const [legalAidMessage, setLegalAidMessage] = useState('')
+  const [legalAidStatus, setLegalAidStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
+  const [legalAidError, setLegalAidError] = useState<string | null>(null)
 
   const handleDownload = () => {
     // Create a printable HTML version of the report
@@ -339,6 +340,36 @@ const ReportScreen: React.FC<ReportScreenProps> = ({
         </div>
       </div>
 
+      {/* Request Legal Aid */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div className="flex items-center space-x-2 mb-3">
+          <HeartHandshake className="w-5 h-5 text-green-600" />
+          <h3 className="text-lg font-semibold text-gray-900">Request Legal Aid</h3>
+        </div>
+        <p className="text-sm text-gray-600 mb-4">
+          You can request a verified lawyer to review your case. Your case details will be shared only after you give consent. You can revoke access at any time.
+        </p>
+        {legalAidStatus === 'success' ? (
+          <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-start space-x-3">
+            <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-medium text-green-800">Request sent successfully</p>
+              <p className="text-sm text-green-700 mt-1">
+                Your request has been submitted. A verified lawyer will be able to review your case. Check the Lawyer Portal for status updates.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <button
+            onClick={() => setShowLegalAidModal(true)}
+            className="px-6 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors flex items-center space-x-2"
+          >
+            <HeartHandshake className="w-5 h-5" />
+            <span>Request Legal Aid</span>
+          </button>
+        )}
+      </div>
+
       {/* Actions */}
       <div className="flex flex-col sm:flex-row gap-4">
         <button
@@ -356,6 +387,83 @@ const ReportScreen: React.FC<ReportScreenProps> = ({
           <span>Start New Case</span>
         </button>
       </div>
+
+      {/* Legal Aid Consent Modal */}
+      {showLegalAidModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-gray-900">Consent to Share Case</h3>
+              <button
+                onClick={() => setShowLegalAidModal(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
+              <div className="flex items-start space-x-3">
+                <Shield className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+                <div className="text-sm text-yellow-800">
+                  <p className="font-medium mb-1">What happens when you consent:</p>
+                  <ul className="list-disc list-inside space-y-1">
+                    <li>Your case report, extracted details, and section mappings will be visible to verified lawyers.</li>
+                    <li>Only lawyers whose registration has been verified by an administrator can see your case.</li>
+                    <li>The lawyer can review and comment, but cannot change the system's original assessment.</li>
+                    <li>You can revoke access at any time.</li>
+                    <li>The court alone decides bail. A lawyer review does not guarantee any outcome.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <div className="mb-4">
+              <label className="text-sm font-medium text-gray-700">Message to lawyer (optional)</label>
+              <textarea
+                value={legalAidMessage}
+                onChange={(e) => setLegalAidMessage(e.target.value)}
+                placeholder="Briefly describe what help you need..."
+                rows={3}
+                className="w-full mt-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-600 text-sm"
+              />
+            </div>
+            {legalAidError && (
+              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+                {legalAidError}
+              </div>
+            )}
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowLegalAidModal(false)}
+                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  setLegalAidStatus('submitting')
+                  setLegalAidError(null)
+                  try {
+                    await createLegalAidRequest(caseId, legalAidMessage)
+                    setLegalAidStatus('success')
+                    setShowLegalAidModal(false)
+                  } catch (err) {
+                    setLegalAidStatus('error')
+                    setLegalAidError(err instanceof Error ? err.message : 'Failed to send request')
+                  }
+                }}
+                disabled={legalAidStatus === 'submitting'}
+                className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 disabled:opacity-50 flex items-center justify-center space-x-2"
+              >
+                {legalAidStatus === 'submitting' ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> <span>Sending...</span></>
+                ) : (
+                  <><CheckCircle className="w-4 h-4" /> <span>I Consent — Send Request</span></>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
