@@ -7,6 +7,7 @@ import Chatbot from './components/Chatbot';
 import JudgePortal from './components/JudgePortal';
 import PrisonerPortal from './components/PrisonerPortal';
 import LawyerPortal from './components/LawyerPortal';
+import AdminPortal from './components/AdminPortal';
 import Footer from './components/Footer';
 import BailProcess from './components/BailProcess';
 
@@ -52,6 +53,14 @@ function App() {
       <LawyerPortal
         onBack={handleBack}
         language={language}
+      />
+    );
+  }
+
+  if (currentView === 'admin') {
+    return (
+      <AdminPortal
+        onBack={handleBack}
       />
     );
   }

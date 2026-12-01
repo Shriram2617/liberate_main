@@ -1,5 +1,5 @@
 import React from 'react';
-import { Gavel, Users, UserCheck, ChevronRight } from 'lucide-react';
+import { Gavel, Users, UserCheck, Shield, ChevronRight } from 'lucide-react';
 
 interface PortalsProps {
   language: string;
@@ -23,6 +23,10 @@ const Portals: React.FC<PortalsProps> = ({ language, onPortalSelect }) => {
       prisonerSubtitle: 'Citizen Access',
       prisonerDesc: 'Upload FIR, get bail score analysis, and access legal assistance',
       prisonerFeatures: ['FIR Upload', 'Bail Score', 'Legal Guidance', 'Application Forms'],
+      adminTitle: 'Admin Portal',
+      adminSubtitle: 'Platform Administration',
+      adminDesc: 'Manage bail rules, legal sources, and lawyer verification',
+      adminFeatures: ['Rule Management', 'Legal Sources', 'Lawyer Verification', 'Audit Log'],
       accessPortal: 'Access Portal'
     },
     hi: {
@@ -40,6 +44,10 @@ const Portals: React.FC<PortalsProps> = ({ language, onPortalSelect }) => {
       prisonerSubtitle: 'नागरिक पहुंच',
       prisonerDesc: 'एफआईआर अपलोड करें, जमानत स्कोर विश्लेषण प्राप्त करें, और कानूनी सहायता तक पहुंचें',
       prisonerFeatures: ['एफआईआर अपलोड', 'जमानत स्कोर', 'कानूनी मार्गदर्शन', 'आवेदन फॉर्म'],
+      adminTitle: 'एडमिन पोर्टल',
+      adminSubtitle: 'प्लेटफॉर्म प्रशासन',
+      adminDesc: 'जमानत नियम, कानूनी स्रोत और वकील सत्यापन प्रबंधित करें',
+      adminFeatures: ['नियम प्रबंधन', 'कानूनी स्रोत', 'वकील सत्यापन', 'ऑडिट लॉग'],
       accessPortal: 'पोर्टल एक्सेस करें'
     },
     ta: {
@@ -57,6 +65,10 @@ const Portals: React.FC<PortalsProps> = ({ language, onPortalSelect }) => {
       prisonerSubtitle: 'குடிமகன் அணுகல்',
       prisonerDesc: 'FIR பதிவேற்றம், ஜாமீன் மதிப்பெண் பகுப்பாய்வு மற்றும் சட்ட உதவியைப் பெறுங்கள்',
       prisonerFeatures: ['FIR பதிவேற்றம்', 'ஜாமீன் மதிப்பெண்', 'சட்ட வழிகாட்டுதல்', 'விண்ணப்ப படிவங்கள்'],
+      adminTitle: 'நிர்வாக போர்ட்டல்',
+      adminSubtitle: 'தள நிர்வாகம்',
+      adminDesc: 'ஜாமீன் விதிகள், சட்ட ஆதாரங்கள் மற்றும் வழக்கறிஞர் சரிபார்ப்பை நிர்வகிக்கவும்',
+      adminFeatures: ['விதி மேலாண்மை', 'சட்ட ஆதாரங்கள்', 'வழக்கறிஞர் சரிபார்ப்பு', 'ஆடிட் பதிவு'],
       accessPortal: 'போர்ட்டலை அணுகுங்கள்'
     }
   };
@@ -93,6 +105,16 @@ const Portals: React.FC<PortalsProps> = ({ language, onPortalSelect }) => {
       icon: UserCheck,
       bgColor: 'bg-red-800',
       iconBg: 'bg-red-800'
+    },
+    {
+      id: 'admin',
+      title: t.adminTitle,
+      subtitle: t.adminSubtitle,
+      description: t.adminDesc,
+      features: t.adminFeatures,
+      icon: Shield,
+      bgColor: 'bg-slate-700',
+      iconBg: 'bg-slate-700'
     }
   ];
 
@@ -104,7 +126,7 @@ const Portals: React.FC<PortalsProps> = ({ language, onPortalSelect }) => {
           <p className="text-xl text-gray-600 max-w-3xl mx-auto">{t.subtitle}</p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
           {portals.map((portal) => {
             const IconComponent = portal.icon;
             return (
