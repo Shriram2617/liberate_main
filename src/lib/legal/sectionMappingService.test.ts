@@ -191,6 +191,17 @@ describe('mapSections', () => {
     expect(result.mappings).toHaveLength(1)
   })
 
+  it('maps the Kilpauk FIR sections as bailable IPC offences', () => {
+    const ext = makeExtraction(['294(b)', '447', '323'], ['IPC'], '2023-10-11')
+    const result = mapSections(ext)
+
+    expect(result.framework).toBe('IPC')
+    expect(result.mappings).toHaveLength(3)
+    expect(result.mappings.map((mapping) => mapping.section_number)).toEqual(['294', '447', '323'])
+    expect(result.mappings.every((mapping) => mapping.act === 'IPC')).toBe(true)
+    expect(result.mappings.every((mapping) => mapping.bailable === 'bailable')).toBe(true)
+  })
+
   it('maps multiple sections', () => {
     const ext = makeExtraction(['302', '379', '447'], ['IPC'], '2023-01-15')
     const result = mapSections(ext)
