@@ -250,8 +250,8 @@ const CaseReviewScreen: React.FC<Omit<CaseReviewScreenProps, 'language'>> = ({
               </div>
             ) : (
               <>
-                <p className={`text-sm ${field.value ? 'text-gray-900' : 'text-gray-400 italic'}`}>
-                  {displayValue || 'Not entered'}
+                <p className={`text-sm ${field.value ? 'text-gray-900' : 'text-gray-500 italic'}`}>
+                  {displayValue || (field.status === 'needs_verification' ? 'UNKNOWN — needs verification' : 'UNKNOWN — not mentioned in FIR')}
                 </p>
                 {field.source_passage && (
                   <p className="text-xs text-gray-400 mt-1 italic">

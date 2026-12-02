@@ -87,6 +87,8 @@ export interface LegalAidInfo {
 export interface CaseReport {
   as_of_date: string
   case_summary: CaseSummaryField[]
+  preliminary_status: string
+  preliminary_route: string
   sections: ReportSection[]
   assessments: ReportAssessment[]
   missing_facts: string[]
@@ -177,13 +179,27 @@ export function buildReport(
     rule_version: a.rule_version,
   }))
 
+  const allSectionsBailable = sections.length > 0 && sections.every((section) => section.bailable === 'bailable')
+  const preliminaryStatus = allSectionsBailable
+    ? 'Bailable offences identified — additional accused and custody information required.'
+    : sections.some((section) => section.bailable === 'unknown')
+      ? 'Some offence classifications are unknown — legal review is required before applying a bail route.'
+      : 'No verified bailable-offence route identified from the confirmed sections.'
+  const preliminaryRoute = allSectionsBailable
+    ? framework === 'IPC'
+      ? 'Bailable-offence route — CrPC s.436'
+      : framework === 'BNS'
+        ? 'Bailable-offence route — BNSS s.478'
+        : 'Bailable-offence route — applicable provision requires legal confirmation'
+    : 'Not determined'
+
   // ---- Missing facts (from extraction fields with not_mentioned or needs_verification) ----
   const missingFacts: string[] = []
   const checkField = (label: string, field: { status: string; value: any }) => {
     if (field.status === 'not_mentioned' && !field.value) {
-      missingFacts.push(`${label} — not mentioned in FIR, needs manual entry`)
+      missingFacts.push(`${label} — UNKNOWN; not mentioned in FIR and needs manual entry`)
     } else if (field.status === 'needs_verification') {
-      missingFacts.push(`${label} — needs verification`)
+      missingFacts.push(`${label} — UNKNOWN; needs verification`)
     }
   }
   checkField('Arrest date', extraction.bail.arrest_date as any)
@@ -321,6 +337,8 @@ export function buildReport(
   return {
     as_of_date: asOfDate,
     case_summary: caseSummary,
+    preliminary_status: preliminaryStatus,
+    preliminary_route: preliminaryRoute,
     sections,
     assessments: reportAssessments,
     missing_facts: missingFacts,

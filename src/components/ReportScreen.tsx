@@ -116,6 +116,18 @@ const ReportScreen: React.FC<ReportScreenProps> = ({
         </div>
       </div>
 
+      {/* Preliminary status */}
+      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-5">
+        <div className="flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <h3 className="text-base font-semibold text-yellow-900">Preliminary Status</h3>
+            <p className="text-sm text-yellow-800 mt-1">{report.preliminary_status}</p>
+            <p className="text-sm text-yellow-800 mt-1">{report.preliminary_route}</p>
+          </div>
+        </div>
+      </div>
+
       {/* Case Summary */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
         <div className="flex items-center space-x-2 mb-4">
@@ -126,8 +138,8 @@ const ReportScreen: React.FC<ReportScreenProps> = ({
           {report.case_summary.map((field, i) => (
             <div key={i} className="flex flex-col">
               <span className="text-xs font-medium text-gray-500 uppercase">{field.label}</span>
-              <span className={`text-sm ${field.value ? 'text-gray-900' : 'text-gray-400 italic'}`}>
-                {field.value || 'Not entered'}
+              <span className={`text-sm ${field.value ? 'text-gray-900' : 'text-gray-500 italic'}`}>
+                {field.value || (field.status === 'needs_verification' ? 'UNKNOWN — needs verification' : 'UNKNOWN — not mentioned in FIR')}
               </span>
             </div>
           ))}
@@ -492,7 +504,7 @@ function generatePrintableHtml(report: CaseReport): string {
   `).join('')
 
   const summaryHtml = report.case_summary.map((f) => `
-    <tr><td>${f.label}</td><td>${f.value || 'Not entered'}</td></tr>
+    <tr><td>${f.label}</td><td>${f.value || (f.status === 'needs_verification' ? 'UNKNOWN — needs verification' : 'UNKNOWN — not mentioned in FIR')}</td></tr>
   `).join('')
 
   const missingHtml = report.missing_facts.map((f) => `<li>${f}</li>`).join('')
@@ -549,6 +561,10 @@ function generatePrintableHtml(report: CaseReport): string {
   <h2>Legal Framework</h2>
   <p>${report.legal_framework}</p>
   ${report.framework_notes.map((n) => `<p>${n}</p>`).join('')}
+
+  <h2>Preliminary Status</h2>
+  <p><strong>${report.preliminary_status}</strong></p>
+  <p>${report.preliminary_route}</p>
 
   <h2>Case Summary</h2>
   <table>
