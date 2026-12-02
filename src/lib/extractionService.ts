@@ -284,7 +284,7 @@ export function extractCaseData(ocrText: string): CaseExtraction {
   let headingMatch
   while ((headingMatch = sectionHeading.exec(text)) !== null) {
     const sectionWindow = headingMatch[1]
-    const tokenPattern = /\b(\d{1,4}[A-Za-z]?(?:\s*\([^)]+\))*)\b/g
+    const tokenPattern = /\b(\d{1,4}[A-Za-z]?(?:\s*\([^)]+\))*)(?=\s|,|$)/g
     let tokenMatch
     while ((tokenMatch = tokenPattern.exec(sectionWindow)) !== null) {
       const before = sectionWindow[tokenMatch.index - 1]
@@ -359,7 +359,7 @@ export function extractCaseData(ocrText: string): CaseExtraction {
   }
 
   // --- Incident Place ---
-  const placeMatch = text.match(/(?:place\s+of\s+incident|incident\s+place|location|place)\s*[:.]?\s*([A-Za-z][A-Za-z\s,]+?)(?:\s*(?:date|time|$|\n))/i)
+  const placeMatch = text.match(/(?:place\s+of\s+incident|incident\s+place|place\s+of\s+occurrence)\s*[:.]?\s*(?:\([a-z]\)\s*)?([A-Za-z][A-Za-z0-9\s,.'-]+?)(?=\s+(?:date|time|beat|district)\b|$|\n)/i)
   if (placeMatch && placeMatch[1]) {
     const idx = placeMatch.index || 0
     extraction.facts.incident_place = foundField(

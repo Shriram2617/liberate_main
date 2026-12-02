@@ -135,6 +135,7 @@ describe('extractCaseData — printed FIR table layout', () => {
     expect(result.case.registration_date.value).toBe('2023-10-12')
     expect(result.facts.incident_date.value).toBe('2023-10-11')
     expect(result.parties.complainant.value).toContain('MUKESH ANANTH')
+    expect(result.facts.incident_place.value).toContain('HALLS ROAD')
     expect(result.legal.sections.value).toEqual(expect.arrayContaining(['294(b)', '323', '447']))
     expect(result.legal.acts.value).toContain('IPC')
   })
