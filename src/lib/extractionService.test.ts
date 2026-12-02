@@ -40,6 +40,19 @@ Date of Occurrence: 14-08-2024
 u/s 118(2) BNS, 329 BNS
 `
 
+const PRINTED_TABLE_FIR = `
+FIRST INFORMATION REPORT
+District: KILPAUK P.S. KILPAUK Year 2023 FIR No. 229 Date: 12-10-2023
+Act(s) INDIAN PENAL CODE, 1860
+Sections
+294(b)
+323
+447
+Occurrence of Offence Day: WEDNESDAY Date From: 11-10-2023
+Complainant/Informant (a) Name: MUKESH ANANTH (c) Date/Year of Birth: 1997
+(b) Place of Occurrence: HALLS ROAD NEAR VIJAYA TOWERS MEDPLUS PHARMACY, KILPAUK, CHENNAI-10
+`
+
 describe('extractCaseData — FIR number', () => {
   it('extracts FIR number from "FIR No. 229/2023"', () => {
     const result = extractCaseData(SAMPLE_FIR)
@@ -111,6 +124,19 @@ describe('extractCaseData — sections', () => {
     const result = extractCaseData(SAMPLE_FIR_BNS)
     expect(result.legal.sections.value).not.toBeNull()
     expect(result.legal.sections.value!.length).toBeGreaterThanOrEqual(1)
+  })
+})
+
+describe('extractCaseData — printed FIR table layout', () => {
+  it('extracts the FIR number, date, parties, and all vertically listed sections', () => {
+    const result = extractCaseData(PRINTED_TABLE_FIR)
+
+    expect(result.case.fir_number.value).toBe('229/2023')
+    expect(result.case.registration_date.value).toBe('2023-10-12')
+    expect(result.facts.incident_date.value).toBe('2023-10-11')
+    expect(result.parties.complainant.value).toContain('MUKESH ANANTH')
+    expect(result.legal.sections.value).toEqual(expect.arrayContaining(['294(b)', '323', '447']))
+    expect(result.legal.acts.value).toContain('IPC')
   })
 })
 

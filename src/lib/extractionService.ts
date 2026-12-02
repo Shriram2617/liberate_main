@@ -78,9 +78,10 @@ function extractContext(text: string, matchIndex: number, matchLength: number): 
 
 // FIR number patterns: "FIR No. 229/2023", "FIR No. 1/2023", "First Information Report No. 1040/2020"
 const FIR_NUMBER_PATTERNS = [
-  /FIR\s*(?:No\.?|Number|num\.?)\s*[:.]?\s*(\d+\/\d{4})/i,
-  /First\s+Information\s+Report\s*(?:No\.?|Number)\s*[:.]?\s*(\d+\/\d{4})/i,
-  /(?:^|\s)(\d{1,4}\/\d{4})\s*$/im, // standalone number/year at end of line
+  /FIR\s*(?:No\.?|Number|num\.?)\s*[:.]?\s*(\d{1,6}\s*\/\s*\d{2,4})/i,
+  /First\s+Information\s+Report\s*(?:No\.?|Number)\s*[:.]?\s*(\d{1,6}\s*\/\s*\d{2,4})/i,
+  /FIR\s*(?:No\.?|Number|num\.?)\s*[:.]?\s*(\d{1,6})(?!\s*\/)/i,
+  /(?:^|\s)(\d{1,6}\/\d{4})\s*$/im,
 ]
 
 // Date patterns: DD-MM-YYYY, DD/MM/YYYY, DD.MM.YYYY
@@ -88,9 +89,9 @@ const DATE_PATTERN = /(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/g
 
 // Section patterns: "Section 302", "u/s 302 IPC", "sec. 294(b)", "S.323"
 const SECTION_PATTERNS = [
-  /(?:section|sec\.?|s\.?)\s*(\d+[A-Za-z]?(?:\([^)]+\))?)/gi,
-  /u\/s\s*(\d+[A-Za-z]?(?:\([^)]+\))?)/gi,
-  /(\d+[A-Za-z]?)\s*(?:IPC|BNS|CrPC|BNSS)/gi,
+  /(?:section|sec\.?|s\.?)\s*(\d+[A-Za-z]?(?:\s*\([^)]+\))*)/gi,
+  /u\s*\/\s*s\s*[:.]?\s*(\d+[A-Za-z]?(?:\s*\([^)]+\))*)/gi,
+  /(\d+[A-Za-z]?(?:\s*\([^)]+\))*)\s*(?:IPC|BNS|CrPC|BNSS)/gi,
 ]
 
 // Act patterns
@@ -103,13 +104,13 @@ const ACT_PATTERNS = [
 
 // Police station patterns
 const POLICE_STATION_PATTERNS = [
-  /(?:police\s+station|P\.?S\.?|ps)\s*[:.]?\s*([A-Za-z][A-Za-z\s]+?)(?:\s*(?:district|dist|$|\n|,))/i,
-  /(?:registered\s+at|lodged\s+at)\s*[:.]?\s*([A-Za-z][A-Za-z\s]+?)(?:\s*(?:district|dist|$|\n|,))/i,
+  /(?:police\s+station|P\.?\s*S\.?|ps)\s*[:.]?\s*([A-Za-z][A-Za-z\s]+?)(?=\s+(?:district|dist\.?|year|FIR|date)\b|[,\n]|$)/i,
+  /(?:registered\s+at|lodged\s+at)\s*[:.]?\s*([A-Za-z][A-Za-z\s]+?)(?=\s+(?:district|dist\.?|year|FIR|date)\b|[,\n]|$)/i,
 ]
 
 // District patterns
 const DISTRICT_PATTERNS = [
-  /(?:district|dist\.?)\s*[:.]?\s*([A-Za-z][A-Za-z\s]+?)(?:\s*(?:state|$|\n|,))/i,
+  /(?:district|dist\.?)\s*[:.]?\s*([A-Za-z][A-Za-z\s]+?)(?=\s+(?:P\.?\s*S\.?|police\s+station|state|year|FIR|date)\b|[,\n]|$)/i,
 ]
 
 // State patterns (common Indian states)
@@ -119,6 +120,7 @@ const STATE_PATTERNS = [
 
 // Complainant patterns: "Complainant: X", "Complainant Name: X", "De facto complainant: X"
 const COMPLAINANT_PATTERNS = [
+  /(?:complainant\s*\/\s*informant|informant\s*\/\s*complainant)\s*(?:\([^)]+\)\s*)?(?:name)?\s*[:.]?\s*([A-Za-z][A-Za-z\s]+?)(?=\s+\([cd]\)|\s+(?:date|nationality|address|accused)\b|$|\n)/i,
   /(?:complainant|de\s+facto\s+complainant)\s*(?:name)?\s*[:.]?\s*([A-Z][a-zA-Z\s]+?)(?:\s*(?:accused|victim|age|$|\n))/i,
 ]
 
@@ -149,8 +151,13 @@ export function extractCaseData(ocrText: string): CaseExtraction {
     const match = text.match(pattern)
     if (match && match[1]) {
       const idx = match.index || 0
+      let firNumber = match[1].replace(/\s+/g, '')
+      if (!firNumber.includes('/')) {
+        const nearbyYear = text.slice(Math.max(0, idx - 120), idx + 180).match(/\byear\s*[:.]?\s*(\d{4})\b/i)
+        if (nearbyYear) firNumber = `${firNumber}/${nearbyYear[1]}`
+      }
       extraction.case.fir_number = foundField(
-        match[1],
+        firNumber,
         extractContext(text, idx, match[0].length),
         'high'
       )
@@ -251,12 +258,41 @@ export function extractCaseData(ocrText: string): CaseExtraction {
 
   // --- Sections ---
   const foundSections = new Set<string>()
+  const addSection = (value: string) => {
+    const normalized = value.replace(/\s+/g, '').trim()
+    if (/^\d{1,4}[A-Za-z]?(?:\([^)]+\))*$/.test(normalized)) {
+      foundSections.add(normalized)
+    }
+  }
+
   for (const pattern of SECTION_PATTERNS) {
     let match
     const re = new RegExp(pattern.source, pattern.flags)
     while ((match = re.exec(text)) !== null) {
-      if (match[1]) {
-        foundSections.add(match[1].trim())
+      const matchStart = match.index ?? 0
+      const beforeMatch = text.slice(Math.max(0, matchStart - 24), matchStart)
+      const afterMatch = text.slice(matchStart, matchStart + match[0].length + 40)
+      const isFormReference = /under\s*$/i.test(beforeMatch) && /cr\.?\s*p\.?\s*c\.?|crpc/i.test(afterMatch)
+      if (match[1] && !isFormReference) addSection(match[1])
+    }
+  }
+
+  // Printed FIRs often put the complete section list under one table heading:
+  // "Sections 294(b) 323 447". Read a short window after each heading so
+  // comma-separated and vertically stacked entries are retained.
+  const sectionHeading = /\bsections\b\s*[:.]?([\s\S]{0,180})/gi
+  let headingMatch
+  while ((headingMatch = sectionHeading.exec(text)) !== null) {
+    const sectionWindow = headingMatch[1]
+    const tokenPattern = /\b(\d{1,4}[A-Za-z]?(?:\s*\([^)]+\))*)\b/g
+    let tokenMatch
+    while ((tokenMatch = tokenPattern.exec(sectionWindow)) !== null) {
+      const before = sectionWindow[tokenMatch.index - 1]
+      const after = sectionWindow[tokenMatch.index + tokenMatch[0].length]
+      const token = tokenMatch[1].replace(/\s+/g, '')
+      const number = Number.parseInt(token, 10)
+      if (before !== '/' && before !== '-' && after !== '/' && after !== '-' && number < 1900) {
+        addSection(token)
       }
     }
   }
@@ -312,7 +348,7 @@ export function extractCaseData(ocrText: string): CaseExtraction {
   }
 
   // --- Incident Date ---
-  const incidentDateMatch = text.match(/(?:date\s+of\s+incident|incident\s+date|occurred\s+on|occurrence\s+date|date\s+of\s+occurrence)\s*[:.]?\s*(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})/i)
+  const incidentDateMatch = text.match(/(?:date\s+of\s+incident|incident\s+date|occurred\s+on|occurrence\s+date|occurrence\s+of\s+offence|date\s+from)\s*[^\d]{0,40}(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4})/i)
   if (incidentDateMatch && incidentDateMatch[1]) {
     const idx = incidentDateMatch.index || 0
     extraction.facts.incident_date = foundField(
